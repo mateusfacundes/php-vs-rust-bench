@@ -1,0 +1,8 @@
+[mysqld]
+# O dataset inteiro (~400 MB com índices) cabe na memória: depois do aquecimento
+# o banco não lê disco, e a comparação fica entre as APIs, não entre SSDs.
+innodb_buffer_pool_size = 1G
+max_connections = 500
+skip-name-resolve
+# Só afeta escrita (deixa o seed mais rápido); o benchmark é só leitura.
+innodb_flush_log_at_trx_commit = 2

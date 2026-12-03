@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 2s
+  evaluation_interval: 2s
+
+# O k6 envia as métricas dele por remote write (--web.enable-remote-write-receiver).
+# Aqui só coletamos CPU/RAM dos containers.
+scrape_configs:
+  - job_name: containers
+    static_configs:
+      - targets: ["exporter:9100"]

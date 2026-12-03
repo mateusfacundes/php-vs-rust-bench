@@ -1,0 +1,150 @@
+name: php-vs-rust
+
+# Mesmos recursos para as três APIs (ajuste no .env).
+x-api-limits: &api-limits
+  cpus: ${API_CPUS:-2}
+  # Fixa os núcleos além da cota: só com "cpus" o container vê todos os núcleos do host, roda
+  # dezenas de threads em paralelo, estoura a cota e fica congelado (throttling do CFS).
+  # O Octane/FrankenPHP (threads num processo só) chegava a ficar 5x mais lento por isso.
+  cpuset: ${API_CPUSET:-2,3}
+  mem_limit: ${API_MEM:-2g}
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+
+x-laravel-env: &laravel-env
+  APP_NAME: bench
+  APP_ENV: production
+  APP_DEBUG: "false"
+  # Chave pública de propósito: o benchmark não guarda sessão nem dado cifrado.
+  APP_KEY: base64:g37JXKXANsqoSj2NRTLkoNLEV0QQPdnUwGsKjcIqc5M=
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: error
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_DATABASE: bench
+  DB_USERNAME: bench
+  DB_PASSWORD: bench
+  SESSION_DRIVER: array
+  CACHE_STORE: array
+  QUEUE_CONNECTION: sync
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: bench-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: bench
+      MYSQL_USER: bench
+      MYSQL_PASSWORD: bench
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+      - ./mysql/conf.d:/etc/mysql/conf.d:ro
+    ports:
+      - "3307:3306"  # 3307 no host pra não conflitar com um MySQL local
+    # Só fica "healthy" depois do seed: durante o init o MySQL não aceita TCP.
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -ubench -pbench -e 'SELECT 1 FROM bench.orders WHERE id = 1000000' 2>/dev/null | grep -q 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+      start_period: 30s
+
+  api-php-fpm:
+    <<: *api-limits
+    build:
+      context: ./api-laravel
+      target: fpm
+    container_name: bench-api-php-fpm
+    environment:
+      <<: *laravel-env
+      APP_RUNTIME: php-fpm
+      FPM_WORKERS: ${PHP_WORKERS:-16}
+    ports:
+      - "8001:8080"
+
+  api-octane:
+    <<: *api-limits
+    build:
+      context: ./api-laravel
+      target: octane
+    container_name: bench-api-octane
+    environment:
+      <<: *laravel-env
+      APP_RUNTIME: octane
+      OCTANE_WORKERS: ${PHP_WORKERS:-16}
+    ports:
+      - "8002:8080"
+
+  api-rust:
+    <<: *api-limits
+    build: ./api-rust
+    container_name: bench-api-rust
+    environment:
+      DATABASE_URL: mysql://bench:bench@mysql:3306/bench
+      DB_POOL: ${RUST_DB_POOL:-16}
+      PORT: "8080"
+    ports:
+      - "8003:8080"
+
+  exporter:
+    build: ./exporter
+    container_name: bench-exporter
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: bench-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    container_name: bench-grafana
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/php-vs-rust.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
+  # Gerador de carga: não sobe com "up", é chamado pelo ./bench.sh
+  k6:
+    image: grafana/k6:1.8.3
+    profiles: ["tools"]
+    environment:
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM: "true"
+      K6_PROMETHEUS_RW_PUSH_INTERVAL: 2s
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results
+
+volumes:
+  mysql-data:
+  prometheus-data:

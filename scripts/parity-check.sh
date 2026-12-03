@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Prova que as 3 APIs devolvem EXATAMENTE os mesmos dados (o teste é justo).
+# Prova que as 4 APIs devolvem EXATAMENTE os mesmos dados (o teste é justo).
 # Rode com a stack no ar: ./scripts/parity-check.sh
 set -uo pipefail
 
-APIS=("php-fpm:8001" "octane:8002" "rust:8003")
+APIS=("php-fpm:8001" "octane:8002" "rust:8003" "laravel-rust:8004")
 URLS=(
   "/api/orders/1"
   "/api/orders/123456"

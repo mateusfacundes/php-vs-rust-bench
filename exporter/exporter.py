@@ -22,6 +22,7 @@ PORT = int(os.environ.get("PORT", "9100"))
 TARGETS = {
     "bench-api-php-fpm": "php-fpm",
     "bench-api-octane": "octane",
+    "bench-api-laravel-rust": "laravel-rust",
     "bench-api-rust": "rust",
     "bench-mysql": "mysql",
 }

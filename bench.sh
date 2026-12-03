@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Roda os cenários de carga, um alvo por vez, e grava results/*.json.
 #
-#   ./bench.sh                       # tudo: 3 alvos x 5 cenários (~25 min)
+#   ./bench.sh                       # tudo: 4 alvos x 5 cenários (~35 min)
 #   ./bench.sh rust detail           # só um alvo e um cenário
 #   ./bench.sh php-fpm,rust summary,export
 #
-# Alvos:    php-fpm, octane, rust
+# Alvos:    php-fpm, octane, laravel-rust, rust
 # Cenários: detail, list, eloquent (só PHP), summary, export, ramp
 #
 # Variáveis opcionais:
@@ -18,7 +18,7 @@ cd "$(dirname "$0")"
 
 TARGETS="${1:-all}"
 TESTS="${2:-all}"
-[ "$TARGETS" = "all" ] && TARGETS="php-fpm,octane,rust"
+[ "$TARGETS" = "all" ] && TARGETS="php-fpm,octane,laravel-rust,rust"
 [ "$TESTS" = "all" ] && TESTS="detail,list,summary,export,ramp"
 DURATION="${DURATION:-60s}"
 VUS="${VUS:-}"
@@ -30,6 +30,7 @@ port_of() {
     php-fpm) echo 8001 ;;
     octane) echo 8002 ;;
     rust) echo 8003 ;;
+    laravel-rust) echo 8004 ;;
     *) echo "alvo inválido: $1" >&2; exit 1 ;;
   esac
 }
@@ -61,8 +62,8 @@ IFS=',' read -ra TARGET_LIST <<< "$TARGETS"
 
 for test in "${TEST_LIST[@]}"; do
   for target in "${TARGET_LIST[@]}"; do
-    if [ "$test" = "eloquent" ] && [ "$target" = "rust" ]; then
-      echo "pulando eloquent/rust (Eloquent só existe no Laravel)"
+    if [ "$test" = "eloquent" ] && { [ "$target" = "rust" ] || [ "$target" = "laravel-rust" ]; }; then
+      echo "pulando eloquent/$target (Eloquent só existe no Laravel PHP)"
       continue
     fi
 

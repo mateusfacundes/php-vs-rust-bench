@@ -1,7 +1,7 @@
 {
   "uid": "php-vs-rust",
   "title": "PHP vs Rust — 1M de registros",
-  "description": "Laravel (php-fpm), Laravel Octane (FrankenPHP) e Rust (Axum) contra o mesmo MySQL.",
+  "description": "Laravel (php-fpm), Laravel Octane (FrankenPHP), Laravel for Rust e Rust (Axum) contra o mesmo MySQL.",
   "tags": [
     "benchmark",
     "php",
@@ -112,6 +112,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
                 }
               }
             ]
@@ -235,6 +250,21 @@
           {
             "matcher": {
               "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
               "options": "^rust( .*)?$"
             },
             "properties": [
@@ -302,7 +332,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max_over_time(bench_container_memory_bytes{target=~\"php-fpm|octane|rust\"}[$__range])",
+          "expr": "max_over_time(bench_container_memory_bytes{target=~\"php-fpm|octane|laravel-rust|rust\"}[$__range])",
           "legendFormat": "{{target}}",
           "refId": "A",
           "instant": true,
@@ -345,6 +375,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
                 }
               }
             ]
@@ -469,6 +514,21 @@
           {
             "matcher": {
               "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
               "options": "^rust( .*)?$"
             },
             "properties": [
@@ -585,6 +645,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
                 }
               }
             ]
@@ -718,6 +793,21 @@
           {
             "matcher": {
               "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
               "options": "^rust( .*)?$"
             },
             "properties": [
@@ -798,7 +888,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "bench_container_memory_bytes{target=~\"php-fpm|octane|rust\"}",
+          "expr": "bench_container_memory_bytes{target=~\"php-fpm|octane|laravel-rust|rust\"}",
           "legendFormat": "{{target}}",
           "refId": "A"
         }
@@ -846,6 +936,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
                 }
               }
             ]
@@ -915,7 +1020,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "bench_container_cpu_cores{target=~\"php-fpm|octane|rust|mysql\"}",
+          "expr": "bench_container_cpu_cores{target=~\"php-fpm|octane|laravel-rust|rust|mysql\"}",
           "legendFormat": "{{target}}",
           "refId": "A"
         }
@@ -964,6 +1069,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
                 }
               }
             ]
@@ -1089,6 +1209,21 @@
           {
             "matcher": {
               "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
               "options": "^rust( .*)?$"
             },
             "properties": [
@@ -1200,6 +1335,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^laravel-rust( .*)?$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f0b429"
                 }
               }
             ]

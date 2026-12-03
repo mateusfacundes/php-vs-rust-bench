@@ -1,6 +1,6 @@
 # PHP vs Rust: mesma API, mesmo banco, 1 milhão de registros
 
-Três implementações da **mesma API** rodam contra o **mesmo MySQL**, com os mesmos recursos.
+Quatro implementações da **mesma API** rodam contra o **mesmo MySQL**, com os mesmos recursos.
 O banco tem 100 mil clientes, 1 milhão de pedidos e 2 milhões de itens. O k6 gera a carga e o
 Grafana mostra tudo em tempo real.
 
@@ -8,7 +8,8 @@ Grafana mostra tudo em tempo real.
 |---|---|---|
 | `php-fpm` | Laravel 13 + nginx + php-fpm (PHP 8.4, OPcache) | 8001 |
 | `octane` | Laravel 13 + Octane no FrankenPHP (workers persistentes) | 8002 |
-| `rust` | Rust + Axum + sqlx | 8003 |
+| `laravel-rust` | [Laravel for Rust](https://laravel.com/rust/docs/installation) 0.1 (beta), Query Builder do framework | 8004 |
+| `rust` | Rust + Axum + sqlx, sem framework | 8003 |
 
 ```
                          ┌────────────┐
@@ -36,12 +37,12 @@ Grafana mostra tudo em tempo real.
 docker compose up -d --build
 docker compose ps            # espere o mysql ficar (healthy)
 
-# 2. Prova que as três APIs devolvem exatamente os mesmos dados
+# 2. Prova que as quatro APIs devolvem exatamente os mesmos dados
 ./scripts/parity-check.sh
 
 # 3. Abra o Grafana: http://localhost:3000 (abre direto no dashboard, sem login)
 
-# 4. Roda os cenários (3 alvos x 5 cenários, ~25 min)
+# 4. Roda os cenários (4 alvos x 5 cenários, ~35 min)
 ./bench.sh
 ```
 
@@ -60,14 +61,14 @@ Pra recomeçar do zero, inclusive o banco: `docker compose down -v`.
 
 ## Os cenários
 
-Cada cenário roda nos três alvos em sequência, com uma pausa entre eles. No Grafana isso vira
-três "morros" lado a lado.
+Cada cenário roda nos quatro alvos em sequência, com uma pausa entre eles. No Grafana isso vira
+quatro "morros" lado a lado.
 
 | # | Cenário | Endpoint | Carga | O que ele mede |
 |---|---|---|---|---|
 | 1 | `detail` | `GET /api/orders/{id}` | 50 usuários | Busca por PK + itens. O banco responde em ~1 ms, então sobra o custo do runtime. |
 | 2 | `list` | `GET /api/orders?page=N` | 50 usuários | Join + serialização de 50 linhas. |
-| 2b | `eloquent` | `GET /api/eloquent/orders?page=N` | 50 usuários | A mesma resposta do `list`, escrita com Eloquent. Só PHP: mostra o custo do ORM. |
+| 2b | `eloquent` | `GET /api/eloquent/orders?page=N` | 50 usuários | A mesma resposta do `list`, escrita com Eloquent. Só Laravel PHP: mostra o custo do ORM. |
 | 3 | `summary` | `GET /api/reports/summary?from=&to=` | 16 usuários | ~100 mil pedidos agregados **na aplicação** (por status, por mês, top 10 clientes, percentis). |
 | 4 | `export` | `GET /api/export.csv` | 4 usuários | Streaming de 1M de linhas em CSV. O destaque é a memória. |
 | 5 | `ramp` | `GET /api/orders?page=N` | 10 → 500 usuários | Onde cada runtime começa a degradar (p99 e erros). |
@@ -77,17 +78,18 @@ throughput máximo de cada runtime com os mesmos recursos.
 
 ## Por que o teste é justo
 
-- **Mesmo contrato.** O `parity-check.sh` compara as respostas JSON e o CSV byte a byte nos três
-  alvos. O relatório segue as mesmas regras nas duas linguagens, inclusive o percentil
+- **Mesmo contrato.** O `parity-check.sh` compara as respostas JSON e o CSV byte a byte nos quatro
+  alvos. O relatório segue as mesmas regras em todas, inclusive o percentil
   (nearest-rank com aritmética inteira).
-- **Mesmos recursos.** `cpus`, `cpuset` e `mem_limit` iguais pras três APIs. São 16 workers no
-  php-fpm, 16 no Octane e 16 conexões no pool do Rust.
+- **Mesmos recursos.** `cpus`, `cpuset` e `mem_limit` iguais pras quatro APIs. São 16 workers no
+  php-fpm, 16 no Octane e 16 conexões no pool das duas APIs Rust.
 - **PHP em modo produção.** OPcache com `validate_timestamps=0`, `APP_DEBUG=false`,
   `config:cache`, `route:cache` e php-fpm com `pm = static`. Só o framework e o Octane estão
   instalados, sem pacotes de desenvolvimento.
-- **Rust em modo release.** `--release` com LTO.
-- **Código do dia a dia.** O Laravel usa Query Builder (e Eloquent no 2b), não SQL otimizado à mão.
-  O Rust usa sqlx com structs, sem truques.
+- **Rust em modo release.** `--release` com LTO, nas duas APIs Rust.
+- **Código do dia a dia.** O Laravel PHP usa Query Builder (e Eloquent no 2b), não SQL otimizado à mão.
+  O Laravel for Rust usa o Query Builder dele (`db::table`), partindo do skeleton oficial
+  (`laravel/rust`). O Rust puro usa sqlx com structs, sem truques.
 - **Aquecimento** antes de cada rodada (OPcache, pool de conexões, buffer pool do MySQL). A API é
   reiniciada antes de cada rodada, então a memória parte do zero.
 - **Um alvo por vez** recebe carga, então as APIs nunca disputam o banco.
@@ -103,8 +105,14 @@ threads de um único processo, e essas threads rodavam em paralelo em todos os n
 se esgotava em poucos milissegundos, e o kernel congelava o processo inteiro até a próxima janela
 (throttling do CFS). No relatório e no export, o Octane ficava até **5x mais lento que o php-fpm**.
 
-Fixar os núcleos com `cpuset` resolveu, e vale pras três APIs. Se for limitar CPU de um runtime
+Fixar os núcleos com `cpuset` resolveu, e vale pras quatro APIs. Se for limitar CPU de um runtime
 baseado em threads, fixe os núcleos também.
+
+### Laravel for Rust atrás de um nome de container
+
+Em produção, o Laravel for Rust só atende o host do `APP_URL`. Como o k6 chama a API pelo nome do
+container (`api-laravel-rust`), esse host está liberado em `api-laravel-rust/src/lib.rs`
+(`trust_hosts`). Sem isso, toda requisição volta `400` e o benchmark mede erros.
 
 ## Rodadas extras
 
@@ -141,7 +149,7 @@ id,customer_id,status,total_cents,created_at
 1,165,shipped,37249,2022-03-17 21:21:59
 ```
 
-`GET /health` devolve `{"status":"ok","runtime":"php-fpm|octane|rust"}`.
+`GET /health` devolve `{"status":"ok","runtime":"php-fpm|octane|laravel-rust|rust"}`.
 
 ## Gravando em vídeo
 
@@ -169,12 +177,13 @@ bench.sh                  roda os cenários (aquecimento, reinício, pausa)
 mysql/init/               schema + seed determinístico (1M pedidos, 2M itens)
 mysql/conf.d/             tuning do MySQL
 api-laravel/              Laravel 13 (Dockerfile com os targets fpm e octane)
-api-rust/                 Axum + sqlx
+api-laravel-rust/         Laravel for Rust (beta)
+api-rust/                 Axum + sqlx, sem framework
 k6/bench.js               cenários de carga
 exporter/                 CPU/RAM dos containers pro Prometheus (lê o docker stats)
 prometheus/               config do Prometheus (recebe o remote write do k6)
 grafana/                  datasource, dashboard provisionado e o script que gera o dashboard
-scripts/parity-check.sh   prova que as 3 APIs respondem igual
+scripts/parity-check.sh   prova que as 4 APIs respondem igual
 scripts/report.sh         gera results/RESULTS.md
 scripts/record.sh         grava o Grafana em .mp4 enquanto o bench roda
 ```
@@ -183,7 +192,7 @@ scripts/record.sh         grava o Grafana em .mp4 enquanto o bench roda
 
 - **APIs reiniciando no começo:** é normal enquanto o MySQL ainda gera os dados. Acompanhe com
   `docker compose logs -f mysql`.
-- **Porta ocupada:** as portas do host são 3000, 3307, 8001–8003 e 9090. Troque no
+- **Porta ocupada:** as portas do host são 3000, 3307, 8001–8004 e 9090. Troque no
   `docker-compose.yml` se precisar.
 - **"range of CPUs is from 0.01 to N" ou erro de `cpuset`:** sua máquina tem menos núcleos do que
   o configurado. Ajuste `API_CPUS` e `API_CPUSET` no `.env` (ex.: `API_CPUSET=0,1`).

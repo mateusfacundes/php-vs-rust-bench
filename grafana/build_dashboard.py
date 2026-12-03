@@ -5,10 +5,10 @@ from pathlib import Path
 
 DS = {"type": "prometheus", "uid": "prometheus"}
 T = 'test=~"$test"'
-APIS = 'target=~"php-fpm|octane|rust"'
+APIS = 'target=~"php-fpm|octane|laravel-rust|rust"'
 
 # Paleta validada (dataviz, tema escuro do Grafana, todas as combinações de par passam CVD).
-COLORS = {"php-fpm": "#338ced", "octane": "#00a888", "rust": "#e76624", "mysql": "#8e8e8e"}
+COLORS = {"php-fpm": "#338ced", "octane": "#00a888", "laravel-rust": "#f0b429", "rust": "#e76624", "mysql": "#8e8e8e"}
 
 
 def color_overrides():
@@ -179,7 +179,7 @@ panels = [
     series(
         "CPU (núcleos)",
         "1.0 = um núcleo inteiro. O MySQL aparece em cinza: quando ele domina, a linguagem importa pouco.",
-        [target('bench_container_cpu_cores{target=~"php-fpm|octane|rust|mysql"}')],
+        [target('bench_container_cpu_cores{target=~"php-fpm|octane|laravel-rust|rust|mysql"}')],
         "short",
         12,
         15,
@@ -192,7 +192,7 @@ panels = [
 dashboard = {
     "uid": "php-vs-rust",
     "title": "PHP vs Rust — 1M de registros",
-    "description": "Laravel (php-fpm), Laravel Octane (FrankenPHP) e Rust (Axum) contra o mesmo MySQL.",
+    "description": "Laravel (php-fpm), Laravel Octane (FrankenPHP), Laravel for Rust e Rust (Axum) contra o mesmo MySQL.",
     "tags": ["benchmark", "php", "rust", "laravel"],
     "timezone": "browser",
     "editable": True,

@@ -11,7 +11,7 @@ if [ ${#files[@]} -eq 0 ]; then
 fi
 
 jq -rs '
-  def order: {"php-fpm": 0, "octane": 1, "rust": 2}[.target] // 9;
+  def order: {"php-fpm": 0, "octane": 1, "laravel-rust": 2, "rust": 3}[.target] // 9;
   def torder: {"detail": 0, "list": 1, "eloquent": 2, "summary": 3, "export": 4, "ramp": 5}[.test] // 9;
   def title: {
     "detail": "1. Busca por ID (GET /api/orders/{id})",

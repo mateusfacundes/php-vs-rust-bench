@@ -35,6 +35,7 @@ services:
   mysql:
     image: mysql:8.4
     container_name: bench-mysql
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: bench
@@ -90,6 +91,24 @@ services:
       PORT: "8080"
     ports:
       - "8003:8080"
+
+  api-laravel-rust:
+    <<: *api-limits
+    build: ./api-laravel-rust
+    container_name: bench-api-laravel-rust
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: base64:g37JXKXANsqoSj2NRTLkoNLEV0QQPdnUwGsKjcIqc5M=
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: error
+      DB_CONNECTION: mysql
+      DATABASE_URL: mysql://bench:bench@mysql:3306/bench
+      DB_MAX_CONNECTIONS: ${RUST_DB_POOL:-16}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8080"
+    ports:
+      - "8004:8080"
 
   exporter:
     build: ./exporter

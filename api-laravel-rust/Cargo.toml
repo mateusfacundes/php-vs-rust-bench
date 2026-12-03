@@ -1,0 +1,22 @@
+[package]
+name = "bench-api-laravel-rust"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# O framework importa o código da aplicação como `app`.
+[lib]
+name = "app"
+
+[dependencies]
+laravel-rust = { version = "0.1.6", features = ["database-mysql"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Mesmo perfil de release da API Rust (sem panic = "abort": o Laravel transforma panic em resposta 500).
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

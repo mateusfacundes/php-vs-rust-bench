@@ -8,8 +8,8 @@ Grafana mostra tudo em tempo real.
 |---|---|---|
 | `php-fpm` | Laravel 13 + nginx + php-fpm (PHP 8.4, OPcache) | 8001 |
 | `octane` | Laravel 13 + Octane no FrankenPHP (workers persistentes) | 8002 |
-| `laravel-rust` | [Laravel for Rust](https://laravel.com/rust/docs/installation) 0.1 (beta), Query Builder do framework | 8004 |
-| `rust` | Rust + Axum + sqlx, sem framework | 8003 |
+| `laravel-rust` | [Laravel for Rust](https://laravel.com/rust/docs/installation) 0.1.6 (beta) | 8004 |
+| `rust` | Rust + Axum + sqlx, sem framework full-stack | 8003 |
 
 ```
                          ┌────────────┐
@@ -28,7 +28,6 @@ Grafana mostra tudo em tempo real.
 - Docker com Compose v2 (Docker Desktop no Mac/Windows ou Docker Engine no Linux)
 - `curl` e `jq` no host (no Windows, use o WSL)
 - Pelo menos 4 núcleos e ~6 GB de RAM livres pro Docker (cada API recebe 2 núcleos e 2 GB)
-- `ffmpeg`, só se for gravar vídeo
 
 ## Rodando
 
@@ -82,14 +81,17 @@ throughput máximo de cada runtime com os mesmos recursos.
   alvos. O relatório segue as mesmas regras em todas, inclusive o percentil
   (nearest-rank com aritmética inteira).
 - **Mesmos recursos.** `cpus`, `cpuset` e `mem_limit` iguais pras quatro APIs. São 16 workers no
-  php-fpm, 16 no Octane e 16 conexões no pool das duas APIs Rust.
+  php-fpm, 16 no Octane e 16 conexões no pool das duas APIs Rust. O limite vale só pras APIs: o
+  MySQL e o k6 rodam na mesma máquina, sem limite de CPU, iguais pras quatro.
 - **PHP em modo produção.** OPcache com `validate_timestamps=0`, `APP_DEBUG=false`,
   `config:cache`, `route:cache` e php-fpm com `pm = static`. Só o framework e o Octane estão
   instalados, sem pacotes de desenvolvimento.
 - **Rust em modo release.** `--release` com LTO, nas duas APIs Rust.
 - **Código do dia a dia.** O Laravel PHP usa Query Builder (e Eloquent no 2b), não SQL otimizado à mão.
-  O Laravel for Rust usa o Query Builder dele (`db::table`), partindo do skeleton oficial
-  (`laravel/rust`). O Rust puro usa sqlx com structs, sem truques.
+  O Laravel for Rust usa o Query Builder dele (`db::table`) e SQL cru só no export, igual à versão
+  PHP. Ele segue a estrutura do skeleton oficial (`laravel/rust`), só com as rotas de API, sem web,
+  sessão ou Inertia. Do skeleton também vem o alocador `mimalloc`, que o Rust puro não usa. O Rust
+  puro usa sqlx com structs, sem truques.
 - **Aquecimento** antes de cada rodada (OPcache, pool de conexões, buffer pool do MySQL). A API é
   reiniciada antes de cada rodada, então a memória parte do zero.
 - **Um alvo por vez** recebe carga, então as APIs nunca disputam o banco.
@@ -105,14 +107,43 @@ threads de um único processo, e essas threads rodavam em paralelo em todos os n
 se esgotava em poucos milissegundos, e o kernel congelava o processo inteiro até a próxima janela
 (throttling do CFS). No relatório e no export, o Octane ficava até **5x mais lento que o php-fpm**.
 
-Fixar os núcleos com `cpuset` resolveu, e vale pras quatro APIs. Se for limitar CPU de um runtime
-baseado em threads, fixe os núcleos também.
+Fixar os núcleos com `cpuset` melhorou bastante o Octane, e a regra vale pras quatro APIs. Mesmo
+assim, no relatório e no export (trabalho pesado de CPU) ele continua abaixo do php-fpm, como mostram
+os resultados abaixo. Se for limitar CPU de um runtime baseado em threads, fixe os núcleos também.
 
 ### Laravel for Rust atrás de um nome de container
 
 Em produção, o Laravel for Rust só atende o host do `APP_URL`. Como o k6 chama a API pelo nome do
 container (`api-laravel-rust`), esse host está liberado em `api-laravel-rust/src/lib.rs`
 (`trust_hosts`). Sem isso, toda requisição volta `400` e o benchmark mede erros.
+
+## Resultados
+
+Rodada de 3 de dezembro de 2026, numa máquina só: AMD Ryzen 5 5500 (6 núcleos / 12 threads),
+32 GB de RAM, Linux 7.2, Docker 29. Versões: PHP 8.4, Laravel 13.45, Octane 2.26 (FrankenPHP
+1.14), Laravel for Rust 0.1.6, Axum 0.8.9, sqlx 0.8.6, Rust 1.100, MySQL 8.4. Erros: 0% em
+todos os cenários. Valores em requisições por segundo (ganho sobre o php-fpm).
+
+| Cenário | php-fpm | Octane | Laravel for Rust | Rust puro |
+|---|---:|---:|---:|---:|
+| Busca por ID | 447 | 1.309 (2,9x) | 12.316 (27,6x) | 13.976 (31,3x) |
+| Listagem com join | 380 | 766 (2x) | 906 (2,4x) | 906 (2,4x) |
+| Relatório (100 mil linhas) | 7,6 | 5,3 (0,7x) | 16 (2,1x) | 27,6 (3,6x) |
+| Export CSV (1M linhas) | 2,9 | 1,0 (0,3x) | 1,5 (0,5x) | 2,7 (0,9x) |
+| Rampa até 500 usuários | 420 | 801 (1,9x) | 899 (2,1x) | 909 (2,2x) |
+| Memória (média dos picos) | 431 MiB | 515 MiB | 79 MiB | 54 MiB |
+
+O que dá pra ler deles:
+
+- **Busca por ID:** o banco responde rápido e as APIs usam os 2 núcleos inteiros. O custo é o do
+  runtime: o php-fpm sobe o Laravel a cada request (~4,5 ms de CPU por request), o Rust puro gasta
+  ~0,14 ms.
+- **Listagem e rampa:** o gargalo é o MySQL. As APIs Rust ficam em ~0,3 núcleo enquanto o MySQL
+  usa ~11, por isso as duas empatam.
+- **Relatório e export:** o Laravel for Rust fica com cerca de metade do Rust puro. O ganho sobre o
+  PHP continua, mas a camada de banco do framework (em beta) custa nesses cenários.
+
+Os números variam de máquina pra máquina. Rode o `./bench.sh` e compare com o seu `results/RESULTS.md`.
 
 ## Rodadas extras
 
@@ -151,24 +182,6 @@ id,customer_id,status,total_cents,created_at
 
 `GET /health` devolve `{"status":"ok","runtime":"php-fpm|octane|laravel-rust|rust"}`.
 
-## Gravando em vídeo
-
-O `scripts/record.sh` abre o Grafana num Chromium headless (imagem do Playwright, via Docker),
-roda o `bench.sh` com os mesmos argumentos e salva um `.mp4` em `results/video/`.
-
-```bash
-./scripts/record.sh                                  # vertical 1080x1920, bench completo
-FORMAT=wide ./scripts/record.sh                      # 1920x1080
-TEST_FILTER=summary ./scripts/record.sh all summary  # um cenário, dashboard filtrado
-```
-
-No formato vertical cabem os quatro números do topo e o começo do gráfico de req/s. Pros gráficos
-de baixo, grave em `wide`.
-
-Pra gravar na mão, abra `http://localhost:3000/d/php-vs-rust?kiosk` (sem menus). Filtre um
-cenário com `&var-test=summary` e fixe a janela com `&from=now-10m&to=now`. Com a janela do
-navegador abaixo de 769 px de largura, o Grafana empilha os painéis, o que serve pra vídeo vertical.
-
 ## Estrutura
 
 ```
@@ -178,14 +191,13 @@ mysql/init/               schema + seed determinístico (1M pedidos, 2M itens)
 mysql/conf.d/             tuning do MySQL
 api-laravel/              Laravel 13 (Dockerfile com os targets fpm e octane)
 api-laravel-rust/         Laravel for Rust (beta)
-api-rust/                 Axum + sqlx, sem framework
+api-rust/                 Axum + sqlx, sem framework full-stack
 k6/bench.js               cenários de carga
 exporter/                 CPU/RAM dos containers pro Prometheus (lê o docker stats)
 prometheus/               config do Prometheus (recebe o remote write do k6)
 grafana/                  datasource, dashboard provisionado e o script que gera o dashboard
 scripts/parity-check.sh   prova que as 4 APIs respondem igual
 scripts/report.sh         gera results/RESULTS.md
-scripts/record.sh         grava o Grafana em .mp4 enquanto o bench roda
 ```
 
 ## Problemas comuns

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Junta results/*.json numa tabela em results/RESULTS.md (pronta pro post do LinkedIn).
+# Junta results/*.json numa tabela em results/RESULTS.md (pronta pra colar num post ou issue).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

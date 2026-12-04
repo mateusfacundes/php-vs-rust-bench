@@ -1,6 +1,6 @@
 -- Seed determinístico: 100k clientes, 1k produtos, 1M pedidos, ~2M itens.
 -- Sem RAND(): os valores vêm de hashes do id, então qualquer pessoa que rodar
--- o projeto terá exatamente o mesmo banco (bom pra reprodutibilidade do vídeo).
+-- o projeto terá exatamente o mesmo banco.
 USE bench;
 SET SESSION unique_checks = 0;
 SET SESSION foreign_key_checks = 0;
